@@ -1999,3 +1999,32 @@ spec:
         name: nginx
 `, imagename)
 }
+
+func TestAppendManyRejectsEquivalentResIds(t *testing.T) {
+	for name, docs := range map[string][2]string{
+		"empty vs default namespace": {
+			"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\n",
+			"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\n  namespace: default\n",
+		},
+		"cluster-scoped ignores namespace": {
+			"apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: x\n",
+			"apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: x\n  namespace: foo\n",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, err := rf.FromBytes([]byte(docs[0]))
+			require.NoError(t, err)
+			b, err := rf.FromBytes([]byte(docs[1]))
+			require.NoError(t, err)
+			m := New()
+			require.NoError(t, m.Append(a))
+			require.Error(t, m.Append(b), "Append")
+			require.Error(t, New().AppendMany(a, b), "AppendMany")
+			m2 := New()
+			require.NoError(t, m2.Append(a))
+			other := New()
+			require.NoError(t, other.Append(b))
+			require.Error(t, m2.AppendAll(other), "AppendAll")
+		})
+	}
+}

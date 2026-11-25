@@ -59,7 +59,7 @@ func (p *plugin) Transform(m resmap.ResMap) error {
 		}
 		if annotations := r.GetAnnotations(konfig.HelmGeneratedAnnotation); annotations[konfig.HelmGeneratedAnnotation] == "true" {
 			// Don't apply namespace on Helm generated manifest. Helm should take care of it.
-			continue
+			return nil
 		}
 		r.StorePreviousId()
 		return r.ApplyFilter(namespace.Filter{

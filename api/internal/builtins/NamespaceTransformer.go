@@ -2,7 +2,6 @@
 package builtins
 
 import (
-
 	"sigs.k8s.io/kustomize/api/filters/namespace"
 	"sigs.k8s.io/kustomize/api/konfig"
 	"sigs.k8s.io/kustomize/api/resmap"
@@ -55,7 +54,7 @@ func (p *NamespaceTransformerPlugin) Transform(m resmap.ResMap) error {
 		}
 		if annotations := r.GetAnnotations(konfig.HelmGeneratedAnnotation); annotations[konfig.HelmGeneratedAnnotation] == "true" {
 			// Don't apply namespace on Helm generated manifest. Helm should take care of it.
-			continue
+			return nil
 		}
 		r.StorePreviousId()
 		return r.ApplyFilter(namespace.Filter{

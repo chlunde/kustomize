@@ -84,21 +84,30 @@ func (m *resWrangler) Append(res *resource.Resource) error {
 	return nil
 }
 
-// Append implements ResMap.
+// idKey is a comparable form of resid.ResId whose map-key equality matches
+// resid.ResId.Equals (effective namespace, ignoring cluster-scope metadata).
+type idKey struct {
+	group, version, kind, name, namespace string
+}
+
+func keyOf(id resid.ResId) idKey {
+	return idKey{id.Group, id.Version, id.Kind, id.Name, id.EffectiveNamespace()}
+}
+
+// AppendMany implements ResMap.
 func (m *resWrangler) AppendMany(resources ...*resource.Resource) error {
-	ids := m.AllIds()
-	seen := make(map[resid.ResId]struct{}, len(ids)+len(resources))
-	for _, id := range ids {
-		seen[id] = struct{}{}
+	seen := make(map[idKey]struct{}, len(m.rList)+len(resources))
+	for _, r := range m.rList {
+		seen[keyOf(r.CurId())] = struct{}{}
 	}
 
 	for _, res := range resources {
 		newId := res.CurId()
-		if _, ok := seen[newId]; ok {
+		if _, ok := seen[keyOf(newId)]; ok {
 			return fmt.Errorf(
 				"may not add resource with an already registered id: %s", newId)
 		}
-		seen[newId] = struct{}{}
+		seen[keyOf(newId)] = struct{}{}
 		m.append(res)
 	}
 
@@ -539,17 +548,17 @@ func (m *resWrangler) RemoveOriginAnnotations() error {
 
 // Transform implements ResMap
 func (m *resWrangler) Transform(cb func(*resource.Resource) error) error {
-	ids := make(map[resid.ResId]*resource.Resource)
+	ids := make(map[idKey]*resource.Resource, len(m.rList))
 	for _, res := range m.rList {
 		if err := cb(res); err != nil {
 			return err
 		}
 		newId := res.CurId()
-		if other, found := ids[newId]; found {
+		if other, found := ids[keyOf(newId)]; found {
 			return fmt.Errorf(
 				"transformation produces ID conflict: %+v, %+v", res, other)
 		}
-		ids[newId] = res
+		ids[keyOf(newId)] = res
 	}
 	return nil
 }
